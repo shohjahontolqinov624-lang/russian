@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интеллектуальная Игра - 8 класс</title>
+    <style>
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a40;
+            color: white;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        h1 { margin-bottom: 20px; color: #ffca28; text-transform: uppercase; letter-spacing: 2px; }
+
+        .board {
+            display: grid;
+            grid-template-columns: 1.8fr repeat(4, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 1500px;
+            flex-grow: 1;
+        }
+
+        .category {
+            background-color: #0d47a1;
+            padding: 20px;
+            font-weight: bold;
+            font-size: 1.8vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border: 3px solid #ffffff44;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .points {
+            background-color: #1565c0;
+            color: #ffca28;
+            font-size: 3.5vw;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 3px solid #ffffff44;
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-decoration: underline;
+        }
+
+        .points:hover {
+            background-color: #1e88e5;
+            transform: scale(1.03);
+            box-shadow: 0 0 20px rgba(255, 202, 40, 0.4);
+        }
+
+        .points.used {
+            color: #2c3e50;
+            background-color: #0a192f;
+            cursor: default;
+            text-decoration: none;
+            border-color: #1a1a40;
+            box-shadow: none;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.98);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background-color: #0d47a1;
+            padding: 60px;
+            border-radius: 20px;
+            width: 85%;
+            max-width: 1000px;
+            text-align: center;
+            border: 6px solid #ffca28;
+            box-shadow: 0 0 50px rgba(255, 202, 40, 0.2);
+        }
+
+        .question-text { font-size: 3rem; margin-bottom: 30px; line-height: 1.3; }
+        
+        .answer-text { 
+            font-size: 2.8rem; 
+            margin-bottom: 40px; 
+            color: #4caf50; 
+            display: none; 
+            font-weight: bold;
+            border-top: 2px solid #ffffff33;
+            padding-top: 25px;
+        }
+
+        .btn {
+            padding: 18px 50px;
+            border: none;
+            font-size: 1.6rem;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 12px;
+            margin: 10px;
+            transition: 0.2s;
+        }
+
+        .show-answer-btn { background-color: #ffca28; color: #000; }
+        .close-btn { background-color: #f44336; color: #fff; display: none; }
+
+        @media (max-width: 768px) {
+            .category { font-size: 14px; }
+            .points { font-size: 24px; }
+            .question-text { font-size: 1.6rem; }
+            .answer-text { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Викторина по русскому языку</h1>
+
+    <div class="board" id="gameBoard"></div>
+
+    <div id="questionModal" class="modal">
+        <div class="modal-content">
+            <div class="question-text" id="questionText">Вопрос...</div>
+            <div class="answer-text" id="answerText">Ответ...</div>
+            
+            <button id="showAnswerBtn" class="btn show-answer-btn" onclick="revealAnswer()">Показать ответ</button>
+            <button id="closeBtn" class="btn close-btn" onclick="closeModal()">Закрыть</button>
+        </div>
+    </div>
+
+    <script>
+        const gameData = [
+            { 
+                category: "Словарь", 
+                questions: { 
+                    200: { q: "Поддерживать", a: "Qo'llab-quvvatlamoq" },
+                    400: { q: "Уверенно", a: "Ishonch bilan" },
+                    600: { q: "Продуктивность", a: "Mahsuldorlik" },
+                    800: { q: "Не подлежащие переработке отходы", a: "Qayta ishlanmaydigan chiqindilar" }
+                } 
+            },
+            { 
+                category: "Грамматика", 
+                questions: { 
+                    200: { q: "Что такое подлежащее?", a: "Кто? Что? (Ega)" },
+                    400: { q: "Поставьте запятые: Ветер дождь и гроза начались вечером.", a: "Ветер, дождь и гроза начались вечером." },
+                    600: { q: "Удача", a: "🤩" },
+                    800: { q: "Определите, где сложное предложение? 1) Мама купила хлеб и молоко. 2) Мама купила хлеб, а папа пришёл домой.", a: "Мама купила хлеб и молоко." }
+                } 
+            },
+            { 
+                category: "Вопросы из текста", 
+                questions: { 
+                    200: { q: "Аист это?", a: "Все знают эту белую птицу с черными концами крыльев ." },
+                    400: { q: "`Какой девиз проекта`  Заковат?", a: "Быт умным -это круто " },
+                    600: { q: "Где чаще всего встречается ураган?", a: "Часто встречается в определённых частях Атлантического и Тихого океанов." },
+                    800: { q: "Удача", a: "🤩" }
+                } 
+            }
+        ];
+
+        const board = document.getElementById('gameBoard');
+        const modal = document.getElementById('questionModal');
+        const questionText = document.getElementById('questionText');
+        const answerText = document.getElementById('answerText');
+        const showBtn = document.getElementById('showAnswerBtn');
+        const closeBtn = document.getElementById('closeBtn');
+
+        // Ovoz berish funksiyasi
+        function speakText(text) {
+            // Avvalgi ovozni to'xtatish
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ru-RU'; // Rus tili
+            utterance.rate = 0.9;     // Tezlik (biroz sekinroq tushunarli bo'lishi uchun)
+            utterance.pitch = 1;      // Ovoz balandligi
+            window.speechSynthesis.speak(utterance);
+        }
+
+        gameData.forEach(item => {
+            const catDiv = document.createElement('div');
+            catDiv.className = 'category';
+            catDiv.innerText = item.category;
+            board.appendChild(catDiv);
+
+            [200, 400, 600, 800].forEach(points => {
+                const pointDiv = document.createElement('div');
+                pointDiv.className = 'points';
+                pointDiv.innerText = points;
+                pointDiv.onclick = function() {
+                    if (!this.classList.contains('used')) {
+                        openQuestion(item.questions[points], this);
+                    }
+                };
+                board.appendChild(pointDiv);
+            });
+        });
+
+        function openQuestion(data, element) {
+            questionText.innerText = data.q;
+            answerText.innerText = "Ответ: " + data.a;
+            answerText.style.display = 'none';
+            showBtn.style.display = 'inline-block';
+            closeBtn.style.display = 'none';
+            modal.style.display = 'flex';
+            element.classList.add('used');
+
+            // Savolni rus tilida o'qish
+            speakText(data.q);
+        }
+
+        function revealAnswer() {
+            answerText.style.display = 'block';
+            showBtn.style.display = 'none';
+            closeBtn.style.display = 'inline-block';
+            
+            // Javobni ham o'qishni xohlasangiz quyidagi qatorni oching:
+            // speakText(answerText.innerText);
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+            window.speechSynthesis.cancel(); // Yopilganda ovozni to'xtatish
+        }
+    </script>
+</body>
+</html>
